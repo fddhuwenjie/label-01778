@@ -17,9 +17,9 @@ docker compose down
 
 | 服务 | 端口 | 描述 |
 |------|------|------|
-| frontend-user | 8081 | 游戏主界面 |
+| frontend-user | 8082 | 游戏主界面 |
 
-访问地址: http://localhost:8081
+访问地址: http://localhost:8082
 
 ## 测试账号
 
