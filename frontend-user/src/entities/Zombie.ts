@@ -23,6 +23,7 @@ export class Zombie extends Phaser.GameObjects.Image {
   private animTimer: number = 0;
   private baseY: number;
   private isDead: boolean = false;
+  private lastHealthForBar: number = -1;
 
   constructor(scene: GameScene, x: number, y: number, zombieType: string, row: number) {
     super(scene, x, y, `zombie_${zombieType}`);
@@ -51,6 +52,10 @@ export class Zombie extends Phaser.GameObjects.Image {
 
   private updateHealthBar(): void {
     if (!this.healthBar || !this.active || this.isDead) return;
+    
+    // 只在血量变化时重绘
+    if (this.health === this.lastHealthForBar) return;
+    this.lastHealthForBar = this.health;
     
     this.healthBar.clear();
     

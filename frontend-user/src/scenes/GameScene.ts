@@ -33,6 +33,11 @@ export class GameScene extends Phaser.Scene {
   private plantCards: Map<string, PlantCard> = new Map();
   private grid: (Plant | null)[][] = [];
   
+  // 性能优化：缓存僵尸行数据
+  private zombieRowCache: Map<number, Zombie[]> = new Map();
+  private zombieRowCacheTime: number = 0;
+  private readonly CACHE_DURATION = 100; // 100ms 缓存
+  
   private waveManager!: WaveManager;
   private sunDropTimer!: Phaser.Time.TimerEvent;
 
@@ -47,6 +52,8 @@ export class GameScene extends Phaser.Scene {
     this.selectedPlant = null;
     this.plantCards.clear();
     this.grid = [];
+    this.zombieRowCache.clear();
+    this.zombieRowCacheTime = 0;
   }
 
   create(): void {
@@ -78,6 +85,12 @@ export class GameScene extends Phaser.Scene {
 
   update(time: number, delta: number): void {
     if (this.isGameOver) return;
+    
+    // 刷新僵尸行缓存（每100ms）
+    if (time - this.zombieRowCacheTime > this.CACHE_DURATION) {
+      this.refreshZombieRowCache();
+      this.zombieRowCacheTime = time;
+    }
     
     // 使用 slice 创建副本，避免遍历时修改数组的问题
     const plants = this.plants.getChildren().slice();
@@ -119,28 +132,31 @@ export class GameScene extends Phaser.Scene {
   }
 
   private updateCooldowns(time: number): void {
+    let hasActiveCooldown = false;
+    
     this.plantCards.forEach((card) => {
       if (card.isOnCooldown) {
+        hasActiveCooldown = true;
         const elapsed = time - card.cooldownStartTime;
         const remaining = Math.max(0, card.cooldownDuration - elapsed);
-        const progress = remaining / card.cooldownDuration;
-        
-        // 更新冷却遮罩
-        card.cooldownOverlay.clear();
-        if (progress > 0) {
-          card.cooldownOverlay.fillStyle(0x000000, 0.7);
-          card.cooldownOverlay.fillRect(-27, -37, 54, 74 * progress);
-          
-          // 显示剩余秒数
-          const seconds = Math.ceil(remaining / 1000);
-          card.cooldownText.setText(seconds.toString());
-          card.cooldownText.setVisible(true);
-        }
         
         if (remaining <= 0) {
           card.isOnCooldown = false;
           card.cooldownOverlay.clear();
           card.cooldownText.setVisible(false);
+        } else {
+          const progress = remaining / card.cooldownDuration;
+          // 每100ms更新一次显示，减少重绘频率
+          const seconds = Math.ceil(remaining / 1000);
+          const currentText = card.cooldownText.text;
+          
+          if (currentText !== seconds.toString()) {
+            card.cooldownOverlay.clear();
+            card.cooldownOverlay.fillStyle(0x000000, 0.7);
+            card.cooldownOverlay.fillRect(-27, -37, 54, 74 * progress);
+            card.cooldownText.setText(seconds.toString());
+            card.cooldownText.setVisible(true);
+          }
         }
       }
     });
@@ -149,7 +165,10 @@ export class GameScene extends Phaser.Scene {
     this.plantCards.forEach((card, type) => {
       const config = PLANT_CONFIG[type];
       const canUse = this.sunCount >= config.cost && !card.isOnCooldown;
-      card.container.setAlpha(canUse ? 1 : 0.5);
+      const targetAlpha = canUse ? 1 : 0.5;
+      if (card.container.alpha !== targetAlpha) {
+        card.container.setAlpha(targetAlpha);
+      }
     });
   }
 
@@ -393,6 +412,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   private dropSun(): void {
+    // 限制同时存在的阳光数量
+    if (this.suns.getLength() > 30) return;
+    
     const x = Phaser.Math.Between(120, 780);
     const targetY = Phaser.Math.Between(150, 450);
     
@@ -402,6 +424,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   public createSunAtPosition(x: number, y: number): void {
+    // 限制同时存在的阳光数量
+    if (this.suns.getLength() > 30) return;
+    
     const sun = new Sun(this, x, y - 20, false);
     sun.setTargetY(y + 30);
     this.suns.add(sun);
@@ -444,8 +469,24 @@ export class GameScene extends Phaser.Scene {
     this.grid[row][col] = null;
   }
 
+  private refreshZombieRowCache(): void {
+    this.zombieRowCache.clear();
+    const children = this.zombies.getChildren();
+    for (let i = 0; i < children.length; i++) {
+      const zombie = children[i] as Zombie;
+      if (zombie.active) {
+        let arr = this.zombieRowCache.get(zombie.row);
+        if (!arr) {
+          arr = [];
+          this.zombieRowCache.set(zombie.row, arr);
+        }
+        arr.push(zombie);
+      }
+    }
+  }
+
   public getZombiesInRow(row: number): Zombie[] {
-    return this.zombies.getChildren().filter((z) => (z as Zombie).row === row) as Zombie[];
+    return this.zombieRowCache.get(row) || [];
   }
 
   public getPlantAt(row: number, col: number): Plant | null {

@@ -21,6 +21,7 @@ export class Plant extends Phaser.GameObjects.Image {
   private baseY: number;
   private animTimer: number = 0;
   private isDead: boolean = false;
+  private lastHealthForBar: number = -1; // 用于检测血量是否变化
 
   constructor(scene: GameScene, x: number, y: number, plantType: string, row: number, col: number) {
     super(scene, x, y, plantType);
@@ -83,6 +84,10 @@ export class Plant extends Phaser.GameObjects.Image {
 
   private updateHealthBar(): void {
     if (!this.healthBar || !this.active || this.isDead) return;
+    
+    // 只在血量变化时重绘
+    if (this.health === this.lastHealthForBar) return;
+    this.lastHealthForBar = this.health;
     
     this.healthBar.clear();
     
@@ -158,12 +163,16 @@ export class Plant extends Phaser.GameObjects.Image {
   private fire(): void {
     if (this.isDead) return;
     
+    // 限制同时存在的子弹数量，防止性能问题
+    if (this.scene.projectiles.getLength() > 100) return;
+    
     const shotsPerFire = this.config.shotsPerFire || 1;
     const isIce = this.plantType === 'snowpea';
     
     for (let i = 0; i < shotsPerFire; i++) {
       this.scene.time.delayedCall(i * 150, () => {
         if (this.isDead || !this.active) return;
+        if (this.scene.projectiles.getLength() > 100) return;
         
         const projectile = new Projectile(
           this.scene,
