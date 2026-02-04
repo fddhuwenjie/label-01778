@@ -9,6 +9,7 @@ export class Projectile extends Phaser.GameObjects.Image {
   private speed: number = 350;
   private baseY: number;
   private flyTimer: number = 0;
+  private isDestroyed: boolean = false;
 
   constructor(
     scene: GameScene,
@@ -26,8 +27,6 @@ export class Projectile extends Phaser.GameObjects.Image {
     this.baseY = y;
     
     scene.add.existing(this);
-    
-    // 固定大小
     this.setScale(1);
     
     scene.physics.add.existing(this);
@@ -37,14 +36,24 @@ export class Projectile extends Phaser.GameObjects.Image {
   }
 
   update(_time: number, delta: number): void {
-    if (!this.active) return;
+    if (!this.active || this.isDestroyed) return;
     
-    // 简单的上下波动
     this.flyTimer += delta * 0.01;
     this.y = this.baseY + Math.sin(this.flyTimer) * 2;
     
     if (this.x > GAME_CONFIG.width + 50) {
-      this.destroy();
+      this.safeDestroy();
     }
+  }
+
+  private safeDestroy(): void {
+    if (this.isDestroyed) return;
+    this.isDestroyed = true;
+    this.destroy();
+  }
+
+  destroy(fromScene?: boolean): void {
+    this.isDestroyed = true;
+    super.destroy(fromScene);
   }
 }

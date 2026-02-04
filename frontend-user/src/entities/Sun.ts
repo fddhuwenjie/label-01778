@@ -11,6 +11,7 @@ export class Sun extends Phaser.GameObjects.Image {
   private hasLanded: boolean = false;
   private floatTimer: number = 0;
   private originalY: number = 0;
+  private isDestroyed: boolean = false;
 
   constructor(scene: GameScene, x: number, y: number, isFalling: boolean = true) {
     super(scene, x, y, 'sun');
@@ -20,8 +21,6 @@ export class Sun extends Phaser.GameObjects.Image {
     this.spawnTime = scene.time.now;
     
     scene.add.existing(this);
-    
-    // 固定大小，不做缩放动画
     this.setScale(1);
     this.setOrigin(0.5, 0.5);
     
@@ -34,8 +33,8 @@ export class Sun extends Phaser.GameObjects.Image {
     this.originalY = y;
   }
 
-  update(time: number, delta: number): void {
-    if (!this.active || this.isCollected) return;
+  update(time: number, _delta: number): void {
+    if (!this.active || this.isCollected || this.isDestroyed) return;
     
     // 下落
     if (this.isFalling && !this.hasLanded) {
@@ -47,26 +46,28 @@ export class Sun extends Phaser.GameObjects.Image {
       }
     }
     
-    // 落地后轻微上下浮动（不改变scale）
+    // 落地后轻微上下浮动
     if (this.hasLanded || !this.isFalling) {
-      this.floatTimer += delta * 0.003;
+      this.floatTimer += 0.05;
       this.y = this.originalY + Math.sin(this.floatTimer) * 3;
     }
     
-    // 超时闪烁
+    // 超时检测
     const elapsed = time - this.spawnTime;
     if (elapsed > this.lifetime - 2000) {
-      this.setAlpha(0.4 + Math.sin(elapsed * 0.01) * 0.6);
+      // 闪烁警告
+      const flash = Math.floor(elapsed / 200) % 2 === 0;
+      this.setAlpha(flash ? 1 : 0.4);
     }
     
     // 超时消失
     if (elapsed > this.lifetime) {
-      this.destroy();
+      this.safeDestroy();
     }
   }
 
   private collect(): void {
-    if (this.isCollected) return;
+    if (this.isCollected || this.isDestroyed) return;
     this.isCollected = true;
     this.disableInteractive();
     
@@ -79,9 +80,23 @@ export class Sun extends Phaser.GameObjects.Image {
       duration: 300,
       ease: 'Quad.easeIn',
       onComplete: () => {
-        this.scene.updateSunCount(25);
-        this.destroy();
+        if (!this.isDestroyed) {
+          this.scene.updateSunCount(25);
+          this.safeDestroy();
+        }
       }
     });
+  }
+
+  private safeDestroy(): void {
+    if (this.isDestroyed) return;
+    this.isDestroyed = true;
+    this.destroy();
+  }
+
+  destroy(fromScene?: boolean): void {
+    this.isDestroyed = true;
+    this.isCollected = true;
+    super.destroy(fromScene);
   }
 }

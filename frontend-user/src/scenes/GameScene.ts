@@ -40,6 +40,15 @@ export class GameScene extends Phaser.Scene {
     super({ key: 'GameScene' });
   }
 
+  init(): void {
+    // 重置所有状态
+    this.isGameOver = false;
+    this.sunCount = 300;
+    this.selectedPlant = null;
+    this.plantCards.clear();
+    this.grid = [];
+  }
+
   create(): void {
     this.isGameOver = false;
     this.sunCount = 300;
@@ -513,14 +522,40 @@ export class GameScene extends Phaser.Scene {
     
     this.isGameOver = true;
     
-    this.sunDropTimer.destroy();
+    if (this.sunDropTimer) {
+      this.sunDropTimer.destroy();
+    }
     this.waveManager.stop();
     
     this.time.delayedCall(1000, () => {
       this.cameras.main.fadeOut(500, 0, 0, 0);
       this.time.delayedCall(500, () => {
+        this.cleanup();
         this.scene.start('GameOverScene', { isWin });
       });
     });
+  }
+
+  private cleanup(): void {
+    // 清理所有实体
+    this.plants.clear(true, true);
+    this.zombies.clear(true, true);
+    this.suns.clear(true, true);
+    this.projectiles.clear(true, true);
+    
+    // 清理定时器
+    if (this.sunDropTimer) {
+      this.sunDropTimer.destroy();
+    }
+    
+    // 停止所有 tweens
+    this.tweens.killAll();
+    
+    // 清理定时事件
+    this.time.removeAllEvents();
+  }
+
+  shutdown(): void {
+    this.cleanup();
   }
 }

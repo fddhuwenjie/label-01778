@@ -20,6 +20,7 @@ export class Plant extends Phaser.GameObjects.Image {
   private baseX: number;
   private baseY: number;
   private animTimer: number = 0;
+  private isDead: boolean = false;
 
   constructor(scene: GameScene, x: number, y: number, plantType: string, row: number, col: number) {
     super(scene, x, y, plantType);
@@ -35,8 +36,6 @@ export class Plant extends Phaser.GameObjects.Image {
     this.baseY = y;
     
     scene.add.existing(this);
-    
-    // 固定大小
     this.setScale(1);
     this.setOrigin(0.5, 0.5);
     
@@ -52,20 +51,27 @@ export class Plant extends Phaser.GameObjects.Image {
       case 'potatomine':
         this.setAlpha(0.5);
         this.armTimer = this.scene.time.delayedCall(this.config.armTime || 14000, () => {
-          this.isArmed = true;
-          this.setAlpha(1);
+          if (!this.isDead && this.active) {
+            this.isArmed = true;
+            this.setAlpha(1);
+          }
+          this.armTimer = null;
         });
         break;
         
       case 'cherrybomb':
         this.scene.time.delayedCall(800, () => {
-          this.explode();
+          if (!this.isDead && this.active) {
+            this.explode();
+          }
         });
         break;
         
       case 'jalapeno':
         this.scene.time.delayedCall(800, () => {
-          this.rowExplosion();
+          if (!this.isDead && this.active) {
+            this.rowExplosion();
+          }
         });
         break;
     }
@@ -76,7 +82,7 @@ export class Plant extends Phaser.GameObjects.Image {
   }
 
   private updateHealthBar(): void {
-    if (!this.healthBar || !this.active) return;
+    if (!this.healthBar || !this.active || this.isDead) return;
     
     this.healthBar.clear();
     
@@ -84,24 +90,23 @@ export class Plant extends Phaser.GameObjects.Image {
     
     const width = 50;
     const height = 5;
-    const x = this.x - width / 2;
-    const y = this.y - 38;
+    const barX = this.x - width / 2;
+    const barY = this.y - 38;
     
     this.healthBar.fillStyle(0x000000, 0.5);
-    this.healthBar.fillRect(x, y, width, height);
+    this.healthBar.fillRect(barX, barY, width, height);
     
-    const healthPercent = this.health / this.maxHealth;
+    const healthPercent = Math.max(0, this.health / this.maxHealth);
     const color = healthPercent > 0.5 ? 0x00FF00 : healthPercent > 0.25 ? 0xFFFF00 : 0xFF0000;
     this.healthBar.fillStyle(color, 1);
-    this.healthBar.fillRect(x + 1, y + 1, (width - 2) * healthPercent, height - 2);
+    this.healthBar.fillRect(barX + 1, barY + 1, (width - 2) * healthPercent, height - 2);
   }
 
   update(time: number, delta: number): void {
-    if (!this.active) return;
+    if (!this.active || this.isDead) return;
     
     this.animTimer += delta;
     
-    // 简单的摇摆动画（只改变位置，不改变scale）
     switch (this.plantType) {
       case 'sunflower':
         this.x = this.baseX + Math.sin(this.animTimer * 0.003) * 2;
@@ -131,6 +136,7 @@ export class Plant extends Phaser.GameObjects.Image {
   }
 
   private updateSunflower(time: number): void {
+    if (this.isDead) return;
     if (time - this.lastSunTime >= (this.config.sunInterval || 24000)) {
       this.lastSunTime = time;
       this.scene.createSunAtPosition(this.x, this.y - 10);
@@ -138,8 +144,10 @@ export class Plant extends Phaser.GameObjects.Image {
   }
 
   private updateShooter(time: number): void {
+    if (this.isDead) return;
+    
     const zombiesInRow = this.scene.getZombiesInRow(this.row);
-    const hasZombieAhead = zombiesInRow.some(z => z.x > this.x);
+    const hasZombieAhead = zombiesInRow.some(z => z.active && z.x > this.x);
     
     if (hasZombieAhead && time - this.lastFireTime >= (this.config.fireRate || 1500)) {
       this.lastFireTime = time;
@@ -148,12 +156,14 @@ export class Plant extends Phaser.GameObjects.Image {
   }
 
   private fire(): void {
+    if (this.isDead) return;
+    
     const shotsPerFire = this.config.shotsPerFire || 1;
     const isIce = this.plantType === 'snowpea';
     
     for (let i = 0; i < shotsPerFire; i++) {
       this.scene.time.delayedCall(i * 150, () => {
-        if (!this.active) return;
+        if (this.isDead || !this.active) return;
         
         const projectile = new Projectile(
           this.scene,
@@ -169,11 +179,11 @@ export class Plant extends Phaser.GameObjects.Image {
   }
 
   private updatePotatoMine(): void {
-    if (!this.isArmed) return;
+    if (!this.isArmed || this.isDead) return;
     
     const zombies = this.scene.getZombiesInRow(this.row);
     for (const zombie of zombies) {
-      if (Math.abs(zombie.x - this.x) < 35) {
+      if (zombie.active && Math.abs(zombie.x - this.x) < 35) {
         this.explode();
         break;
       }
@@ -181,24 +191,23 @@ export class Plant extends Phaser.GameObjects.Image {
   }
 
   private explode(): void {
+    if (this.isDead) return;
     const radius = this.config.explosionRadius || 1;
     this.scene.createExplosion(this.x, this.y, radius);
     this.die();
   }
 
   private rowExplosion(): void {
+    if (this.isDead) return;
     this.scene.createRowExplosion(this.row);
     this.die();
   }
 
   public takeDamage(damage: number): void {
-    this.health -= damage;
+    if (this.isDead) return;
     
-    // 简单的受伤闪烁
+    this.health -= damage;
     this.setTint(0xFF6666);
-    this.scene.time.delayedCall(100, () => {
-      if (this.active) this.clearTint();
-    });
     
     if (this.health <= 0) {
       this.die();
@@ -206,8 +215,12 @@ export class Plant extends Phaser.GameObjects.Image {
   }
 
   private die(): void {
+    if (this.isDead) return;
+    this.isDead = true;
+    
     if (this.armTimer) {
       this.armTimer.destroy();
+      this.armTimer = null;
     }
     
     if (this.healthBar) {
@@ -220,10 +233,18 @@ export class Plant extends Phaser.GameObjects.Image {
   }
 
   destroy(fromScene?: boolean): void {
+    this.isDead = true;
+    
+    if (this.armTimer) {
+      this.armTimer.destroy();
+      this.armTimer = null;
+    }
+    
     if (this.healthBar) {
       this.healthBar.destroy();
       this.healthBar = null;
     }
+    
     super.destroy(fromScene);
   }
 }

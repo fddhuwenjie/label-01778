@@ -8,7 +8,12 @@ export class GameOverScene extends Phaser.Scene {
   }
 
   init(data: { isWin: boolean }): void {
-    this.isWin = data.isWin;
+    this.isWin = data?.isWin ?? false;
+  }
+
+  shutdown(): void {
+    this.tweens.killAll();
+    this.time.removeAllEvents();
   }
 
   create(): void {
