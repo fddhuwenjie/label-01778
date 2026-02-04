@@ -90,25 +90,36 @@ export class WaveManager {
   }
 
   public update(): void {
-    if (!this.isActive || this.isWaitingForNextWave) return;
+    if (!this.isActive) return;
     
+    // 如果正在等待下一波，不做任何检查
+    if (this.isWaitingForNextWave) return;
+    
+    // 检查当前波次是否完成
     const allZombiesDead = this.scene.zombies.getLength() === 0;
     const allSpawned = this.totalZombiesSpawned >= this.totalZombiesToSpawn;
+    const waveComplete = allZombiesDead && allSpawned && this.totalZombiesToSpawn > 0;
     
-    if (allZombiesDead && allSpawned && this.totalZombiesToSpawn > 0) {
-      if (this.currentWave >= this.waves.length) {
-        this.isActive = false;
+    if (!waveComplete) return;
+    
+    // 波次完成，检查是否是最后一波
+    const isLastWave = this.currentWave >= this.waves.length;
+    
+    if (isLastWave) {
+      // 游戏胜利！
+      this.isActive = false;
+      this.scene.time.delayedCall(1000, () => {
         this.scene.gameOver(true);
-      } else {
-        // 设置标志防止重复触发
-        this.isWaitingForNextWave = true;
-        this.scene.time.delayedCall(5000, () => {
-          if (this.isActive) {
-            this.isWaitingForNextWave = false;
-            this.startNextWave();
-          }
-        });
-      }
+      });
+    } else {
+      // 进入下一波
+      this.isWaitingForNextWave = true;
+      this.scene.time.delayedCall(4000, () => {
+        this.isWaitingForNextWave = false;
+        if (this.isActive) {
+          this.startNextWave();
+        }
+      });
     }
   }
 
