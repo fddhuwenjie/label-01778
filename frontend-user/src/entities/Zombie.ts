@@ -51,6 +51,8 @@ export class Zombie extends Phaser.GameObjects.Image {
   }
 
   private updateHealthBar(): void {
+    if (!this.healthBar || !this.active) return;
+    
     this.healthBar.clear();
     
     if (this.health >= this.maxHealth) return;
@@ -103,14 +105,27 @@ export class Zombie extends Phaser.GameObjects.Image {
   }
 
   private startEating(plant: Plant): void {
+    // 防止重复调用
+    if (this.isEating) return;
+    
     this.isEating = true;
     this.targetPlant = plant;
+    
+    // 清理可能存在的旧定时器
+    if (this.eatTimer) {
+      this.eatTimer.destroy();
+      this.eatTimer = null;
+    }
     
     this.eatTimer = this.scene.time.addEvent({
       delay: 1000,
       callback: () => {
+        if (!this.active) {
+          this.stopEating();
+          return;
+        }
         if (this.targetPlant && this.targetPlant.active) {
-          this.targetPlant.takeDamage(this.damage / 5);
+          this.targetPlant.takeDamage(this.damage);
         } else {
           this.stopEating();
         }
@@ -180,24 +195,31 @@ export class Zombie extends Phaser.GameObjects.Image {
   private die(): void {
     if (this.eatTimer) {
       this.eatTimer.destroy();
+      this.eatTimer = null;
     }
     if (this.slowTimer) {
       this.slowTimer.destroy();
+      this.slowTimer = null;
     }
-    
-    this.healthBar.destroy();
+    if (this.healthBar) {
+      this.healthBar.destroy();
+      this.healthBar = null!;
+    }
     this.destroy();
   }
 
   destroy(fromScene?: boolean): void {
     if (this.healthBar) {
       this.healthBar.destroy();
+      this.healthBar = null!;
     }
     if (this.eatTimer) {
       this.eatTimer.destroy();
+      this.eatTimer = null;
     }
     if (this.slowTimer) {
       this.slowTimer.destroy();
+      this.slowTimer = null;
     }
     super.destroy(fromScene);
   }

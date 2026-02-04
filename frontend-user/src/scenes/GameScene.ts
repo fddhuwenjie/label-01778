@@ -70,25 +70,38 @@ export class GameScene extends Phaser.Scene {
   update(time: number, delta: number): void {
     if (this.isGameOver) return;
     
-    this.plants.getChildren().forEach((plant) => {
-      (plant as Plant).update(time, delta);
-    });
-    
-    this.zombies.getChildren().forEach((zombie) => {
-      (zombie as Zombie).update(time, delta);
-      
-      if ((zombie as Zombie).x < 50) {
-        this.gameOver(false);
+    // 使用 slice 创建副本，避免遍历时修改数组的问题
+    const plants = this.plants.getChildren().slice();
+    for (const plant of plants) {
+      if (plant.active) {
+        (plant as Plant).update(time, delta);
       }
-    });
+    }
     
-    this.suns.getChildren().forEach((sun) => {
-      (sun as Sun).update(time, delta);
-    });
+    const zombies = this.zombies.getChildren().slice();
+    for (const zombie of zombies) {
+      if (zombie.active) {
+        (zombie as Zombie).update(time, delta);
+        if ((zombie as Zombie).x < 50) {
+          this.gameOver(false);
+          return;
+        }
+      }
+    }
     
-    this.projectiles.getChildren().forEach((proj) => {
-      (proj as Projectile).update(time, delta);
-    });
+    const suns = this.suns.getChildren().slice();
+    for (const sun of suns) {
+      if (sun.active) {
+        (sun as Sun).update(time, delta);
+      }
+    }
+    
+    const projectiles = this.projectiles.getChildren().slice();
+    for (const proj of projectiles) {
+      if (proj.active) {
+        (proj as Projectile).update(time, delta);
+      }
+    }
     
     // 更新冷却显示
     this.updateCooldowns(time);
