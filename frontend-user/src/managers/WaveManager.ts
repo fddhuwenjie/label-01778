@@ -2,7 +2,7 @@ import { GameScene } from '../scenes/GameScene';
 import { GAME_CONFIG } from '../config/gameConfig';
 
 interface WaveConfig {
-  zombies: { type: string; count: number; delay: number }[];
+  zombies: { type: string; count: number }[];
   spawnInterval: number;
 }
 
@@ -10,63 +10,19 @@ export class WaveManager {
   private scene: GameScene;
   private currentWave: number = 0;
   private isActive: boolean = false;
-  private isWaitingForNextWave: boolean = false;
   private waveTimer: Phaser.Time.TimerEvent | null = null;
-  private totalZombiesSpawned: number = 0;
-  private totalZombiesToSpawn: number = 0;
-  private pendingDelays: number = 0;  // 追踪还有多少延迟生成器未触发
+  private spawnQueue: { type: string; row: number }[] = [];
+  private totalSpawned: number = 0;
+  private totalToSpawn: number = 0;
+  private waveInProgress: boolean = false;
   
-  // 降低难度的波次配置
   private waves: WaveConfig[] = [
-    // 第1波：2个普通僵尸
-    {
-      zombies: [
-        { type: 'normal', count: 2, delay: 0 },
-      ],
-      spawnInterval: 15000  // 15秒间隔
-    },
-    // 第2波：3个普通僵尸
-    {
-      zombies: [
-        { type: 'normal', count: 3, delay: 0 },
-      ],
-      spawnInterval: 14000
-    },
-    // 第3波：普通+路障
-    {
-      zombies: [
-        { type: 'normal', count: 2, delay: 0 },
-        { type: 'conehead', count: 1, delay: 0 },
-      ],
-      spawnInterval: 14000
-    },
-    // 第4波
-    {
-      zombies: [
-        { type: 'normal', count: 3, delay: 0 },
-        { type: 'conehead', count: 1, delay: 0 },
-      ],
-      spawnInterval: 12000
-    },
-    // 第5波：引入铁桶
-    {
-      zombies: [
-        { type: 'normal', count: 3, delay: 0 },
-        { type: 'conehead', count: 2, delay: 0 },
-        { type: 'buckethead', count: 1, delay: 0 },
-      ],
-      spawnInterval: 12000
-    },
-    // 第6波：最终波次
-    {
-      zombies: [
-        { type: 'flag', count: 1, delay: 0 },
-        { type: 'normal', count: 3, delay: 0 },
-        { type: 'conehead', count: 2, delay: 0 },
-        { type: 'buckethead', count: 1, delay: 0 },
-      ],
-      spawnInterval: 10000
-    }
+    { zombies: [{ type: 'normal', count: 2 }], spawnInterval: 12000 },
+    { zombies: [{ type: 'normal', count: 3 }], spawnInterval: 10000 },
+    { zombies: [{ type: 'normal', count: 2 }, { type: 'conehead', count: 1 }], spawnInterval: 10000 },
+    { zombies: [{ type: 'normal', count: 3 }, { type: 'conehead', count: 1 }], spawnInterval: 9000 },
+    { zombies: [{ type: 'normal', count: 3 }, { type: 'conehead', count: 2 }, { type: 'buckethead', count: 1 }], spawnInterval: 8000 },
+    { zombies: [{ type: 'flag', count: 1 }, { type: 'normal', count: 3 }, { type: 'conehead', count: 2 }, { type: 'buckethead', count: 1 }], spawnInterval: 7000 }
   ];
 
   constructor(scene: GameScene) {
@@ -75,14 +31,17 @@ export class WaveManager {
 
   public startWaves(): void {
     this.isActive = true;
-    this.isWaitingForNextWave = false;
     this.currentWave = 0;
+    this.waveInProgress = false;
     this.startNextWave();
   }
 
   public stop(): void {
     this.isActive = false;
-    this.isWaitingForNextWave = false;
+    this.clearTimer();
+  }
+
+  private clearTimer(): void {
     if (this.waveTimer) {
       this.waveTimer.destroy();
       this.waveTimer = null;
@@ -92,30 +51,29 @@ export class WaveManager {
   public update(): void {
     if (!this.isActive) return;
     
-    // 如果正在等待下一波，不做任何检查
-    if (this.isWaitingForNextWave) return;
-    
-    // 检查当前波次是否完成
-    const allZombiesDead = this.scene.zombies.getLength() === 0;
-    const allSpawned = this.totalZombiesSpawned >= this.totalZombiesToSpawn;
-    const waveComplete = allZombiesDead && allSpawned && this.totalZombiesToSpawn > 0;
-    
-    if (!waveComplete) return;
-    
-    // 波次完成，检查是否是最后一波
-    const isLastWave = this.currentWave >= this.waves.length;
-    
-    if (isLastWave) {
-      // 游戏胜利！
+    // 波次进行中，检查是否需要生成下一个僵尸
+    if (this.waveInProgress) {
+      // 如果还有僵尸要生成，由 timer 处理
+      // 检查是否所有僵尸都死了且都生成了
+      if (this.totalSpawned >= this.totalToSpawn && this.scene.zombies.getLength() === 0) {
+        this.waveInProgress = false;
+        this.clearTimer();
+        this.onWaveComplete();
+      }
+      return;
+    }
+  }
+
+  private onWaveComplete(): void {
+    if (this.currentWave >= this.waves.length) {
+      // 所有波次完成，游戏胜利
       this.isActive = false;
-      this.scene.time.delayedCall(1000, () => {
+      this.scene.time.delayedCall(1500, () => {
         this.scene.gameOver(true);
       });
     } else {
-      // 进入下一波
-      this.isWaitingForNextWave = true;
-      this.scene.time.delayedCall(4000, () => {
-        this.isWaitingForNextWave = false;
+      // 等待后开始下一波
+      this.scene.time.delayedCall(3000, () => {
         if (this.isActive) {
           this.startNextWave();
         }
@@ -124,63 +82,60 @@ export class WaveManager {
   }
 
   private startNextWave(): void {
-    if (this.currentWave >= this.waves.length) return;
+    if (this.currentWave >= this.waves.length || !this.isActive) return;
+    
+    this.clearTimer();
     
     const wave = this.waves[this.currentWave];
     this.currentWave++;
     
     this.showWaveNotice();
     
-    // 计算总数并直接构建生成队列
-    this.totalZombiesToSpawn = wave.zombies.reduce((sum, z) => sum + z.count, 0);
-    this.totalZombiesSpawned = 0;
-    
-    // 构建僵尸生成队列 - 直接加入，不使用延迟
-    const spawnList: { type: string; row: number }[] = [];
-    wave.zombies.forEach(zombieConfig => {
-      for (let i = 0; i < zombieConfig.count; i++) {
+    // 构建生成队列
+    this.spawnQueue = [];
+    wave.zombies.forEach(z => {
+      for (let i = 0; i < z.count; i++) {
         const row = Phaser.Math.Between(0, GAME_CONFIG.gridRows - 1);
-        spawnList.push({ type: zombieConfig.type, row });
+        this.spawnQueue.push({ type: z.type, row });
       }
     });
     
-    // 打乱顺序，让不同类型僵尸混合出现
-    this.shuffleArray(spawnList);
+    // 打乱顺序
+    for (let i = this.spawnQueue.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [this.spawnQueue[i], this.spawnQueue[j]] = [this.spawnQueue[j], this.spawnQueue[i]];
+    }
     
-    // 按间隔逐个生成
-    let spawnIndex = 0;
-    this.waveTimer = this.scene.time.addEvent({
-      delay: wave.spawnInterval,
-      callback: () => {
-        if (!this.isActive || spawnIndex >= spawnList.length) {
-          if (this.waveTimer) {
-            this.waveTimer.destroy();
-            this.waveTimer = null;
-          }
-          return;
-        }
-        
-        const zombieInfo = spawnList[spawnIndex];
-        this.scene.spawnZombie(zombieInfo.type, zombieInfo.row);
-        this.totalZombiesSpawned++;
-        spawnIndex++;
-      },
-      loop: true
-    });
+    this.totalToSpawn = this.spawnQueue.length;
+    this.totalSpawned = 0;
+    this.waveInProgress = true;
     
-    // 立即生成第一个僵尸
-    if (spawnList.length > 0) {
-      const firstZombie = spawnList[spawnIndex];
-      this.scene.spawnZombie(firstZombie.type, firstZombie.row);
-      this.totalZombiesSpawned++;
-      spawnIndex++;
+    // 立即生成第一个
+    this.spawnNext();
+    
+    // 设置定时器生成剩余的
+    if (this.spawnQueue.length > 0) {
+      this.waveTimer = this.scene.time.addEvent({
+        delay: wave.spawnInterval,
+        callback: () => this.spawnNext(),
+        loop: true
+      });
     }
   }
 
-  private shuffleArray<T>(array: T[]): void {
-    for (let i = array.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [array[i], array[j]] = [array[j], array[i]];
+  private spawnNext(): void {
+    if (!this.isActive || this.spawnQueue.length === 0) {
+      this.clearTimer();
+      return;
+    }
+    
+    const zombie = this.spawnQueue.shift()!;
+    this.scene.spawnZombie(zombie.type, zombie.row);
+    this.totalSpawned++;
+    
+    // 如果队列空了，停止定时器
+    if (this.spawnQueue.length === 0) {
+      this.clearTimer();
     }
   }
 
@@ -188,25 +143,23 @@ export class WaveManager {
     const width = this.scene.cameras.main.width;
     const height = this.scene.cameras.main.height;
     
-    const isFinalWave = this.currentWave === this.waves.length;
-    const waveText = isFinalWave 
-      ? '🚨 最终波次！' 
-      : `第 ${this.currentWave} / ${this.waves.length} 波`;
+    const isFinal = this.currentWave === this.waves.length;
+    const text = isFinal ? '🚨 最终波次！' : `第 ${this.currentWave} / ${this.waves.length} 波`;
     
-    const notice = this.scene.add.text(width / 2, height / 2, waveText, {
-      fontSize: isFinalWave ? '52px' : '44px',
+    const notice = this.scene.add.text(width / 2, height / 2, text, {
+      fontSize: isFinal ? '48px' : '40px',
       fontFamily: 'Arial Black',
-      color: isFinalWave ? '#FF4444' : '#FFEB3B',
+      color: isFinal ? '#FF4444' : '#FFEB3B',
       stroke: '#000000',
-      strokeThickness: 6
+      strokeThickness: 5
     }).setOrigin(0.5).setAlpha(0).setDepth(1000);
     
     this.scene.tweens.add({
       targets: notice,
       alpha: 1,
-      duration: 500,
+      duration: 400,
       yoyo: true,
-      hold: 2000,
+      hold: 1500,
       onComplete: () => notice.destroy()
     });
   }
