@@ -163,7 +163,19 @@ export class Zombie extends Phaser.GameObjects.Image {
     this.health -= damage;
     
     this.setTint(0xFF6666);
-    // 不使用 delayedCall，直接在下一帧恢复
+    
+    // 100ms 后恢复正常颜色（考虑减速和狂暴状态）
+    this.scene.time.delayedCall(100, () => {
+      if (!this.isDead && this.active) {
+        if (this.isEnraged) {
+          this.setTint(0xFFAAAA);
+        } else if (this.slowMultiplier < 1) {
+          this.setTint(0x88CCFF);
+        } else {
+          this.clearTint();
+        }
+      }
+    });
     
     if (this.zombieType === 'newspaper' && !this.isEnraged) {
       if (this.health <= (this.config.enrageHealth || 100)) {

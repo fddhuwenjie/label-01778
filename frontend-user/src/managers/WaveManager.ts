@@ -22,7 +22,9 @@ export class WaveManager {
     { zombies: [{ type: 'normal', count: 2 }, { type: 'conehead', count: 1 }], spawnInterval: 10000 },
     { zombies: [{ type: 'normal', count: 3 }, { type: 'conehead', count: 1 }], spawnInterval: 9000 },
     { zombies: [{ type: 'normal', count: 3 }, { type: 'conehead', count: 2 }, { type: 'buckethead', count: 1 }], spawnInterval: 8000 },
-    { zombies: [{ type: 'flag', count: 1 }, { type: 'normal', count: 3 }, { type: 'conehead', count: 2 }, { type: 'buckethead', count: 1 }], spawnInterval: 7000 }
+    { zombies: [{ type: 'normal', count: 4 }, { type: 'conehead', count: 2 }, { type: 'buckethead', count: 1 }, { type: 'newspaper', count: 1 }], spawnInterval: 7500 },
+    { zombies: [{ type: 'normal', count: 4 }, { type: 'conehead', count: 3 }, { type: 'buckethead', count: 2 }, { type: 'newspaper', count: 1 }], spawnInterval: 7000 },
+    { zombies: [{ type: 'flag', count: 1 }, { type: 'normal', count: 5 }, { type: 'conehead', count: 3 }, { type: 'buckethead', count: 2 }, { type: 'newspaper', count: 2 }], spawnInterval: 6000 }
   ];
 
   constructor(scene: GameScene) {

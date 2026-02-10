@@ -93,14 +93,14 @@ export const ZOMBIE_CONFIG: Record<string, ZombieData> = {
   },
   conehead: {
     name: '路障僵尸',
-    health: 280,
+    health: 200,
     speed: 15,
     damage: 50,
     color: 0xFF8C00
   },
   buckethead: {
     name: '铁桶僵尸',
-    health: 650,
+    health: 400,
     speed: 15,
     damage: 50,
     color: 0x708090

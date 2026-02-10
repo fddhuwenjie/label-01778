@@ -218,6 +218,13 @@ export class Plant extends Phaser.GameObjects.Image {
     this.health -= damage;
     this.setTint(0xFF6666);
     
+    // 100ms 后恢复正常颜色
+    this.scene.time.delayedCall(100, () => {
+      if (!this.isDead && this.active) {
+        this.clearTint();
+      }
+    });
+    
     if (this.health <= 0) {
       this.die();
     }

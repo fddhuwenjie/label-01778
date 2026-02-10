@@ -395,7 +395,7 @@ export class GameScene extends Phaser.Scene {
 
   private startSunDropping(): void {
     this.sunDropTimer = this.time.addEvent({
-      delay: 8000,
+      delay: 10000,
       callback: () => {
         if (!this.isGameOver) {
           this.dropSun();
